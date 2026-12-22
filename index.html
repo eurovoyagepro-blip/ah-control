@@ -368,6 +368,7 @@
         var key = String(row.label || '');
         if (pending[key]) { delete pending[key]; cmdBusy = false; setTimeout(pump, 60); }
         state.connected = true;
+        if (row.body === 'blocked') { revoked('الجهاز محظور', 'الجهاز ده اتحظر من صاحب اللابتوب. مش هيفتح تاني بنفس اللينك.'); return; }
         if (row.body === 'denied') { revoked(); return; }
         if (row.body === 'stopped') { state.running = false; locked(); renderStopBtn(); return; }
         if (row.body === 'running') { state.running = true; unlock(); renderStopBtn(); setStatus('ok','متصل'); return; }
@@ -395,12 +396,13 @@
     });
   }
 
-  function revoked(){
+  function revoked(title, note){
     state.connected = false;
-    setStatus('bad','الوصول ملغي');
+    setStatus('bad', title || 'الوصول ملغي');
     var g = $('#qgrid');
     if (g) g.innerHTML = '<div class="muted" style="font-size:16px;line-height:1.9;padding:8px">' +
-      '<b style="color:#ff9b9b">الوصول ملغي</b><br>الرمز ده اتلغى. اطلب رمز جديد من الإضافة على اللابتوب.</div>';
+      '<b style="color:#ff9b9b">' + (title || 'الوصول ملغي') + '</b><br>' +
+      (note || 'الرمز ده اتلغى. اطلب رمز جديد من الإضافة على اللابتوب.') + '</div>';
   }
 
   function locked(){
