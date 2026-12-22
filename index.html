@@ -369,9 +369,9 @@
         if (pending[key]) { delete pending[key]; cmdBusy = false; setTimeout(pump, 60); }
         state.connected = true;
         if (row.body === 'denied') { revoked(); return; }
-        if (row.body === 'stopped') state.running = false;
-        if (row.body === 'running') state.running = true;
-        renderStopBtn();
+        if (row.body === 'stopped') { state.running = false; locked(); renderStopBtn(); return; }
+        if (row.body === 'running') { state.running = true; unlock(); renderStopBtn(); setStatus('ok','متصل'); return; }
+        state.running = true; unlock(); renderStopBtn();
         setStatus('ok','متصل');
         return;
       }
@@ -401,6 +401,22 @@
     var g = $('#qgrid');
     if (g) g.innerHTML = '<div class="muted" style="font-size:16px;line-height:1.9;padding:8px">' +
       '<b style="color:#ff9b9b">الوصول ملغي</b><br>الرمز ده اتلغى. اطلب رمز جديد من الإضافة على اللابتوب.</div>';
+  }
+
+  function locked(){
+    state.connected = true;
+    setStatus('bad','الربط متوقف');
+    var g = $('#qgrid');
+    if (g) g.innerHTML = '<div style="padding:10px 4px;text-align:center;line-height:1.9">' +
+      '<div style="font-size:44px;margin:6px 0 10px">🔒</div>' +
+      '<b style="color:#ffb020;font-size:20px">الربط متوقف</b>' +
+      '<div class="muted" style="font-size:16px;margin-top:8px">صاحب اللابتوب وقّف الاستقبال. ' +
+      'الصفحة هتفتح تاني أول ما يشغّله.</div></div>';
+  }
+
+  function unlock(){
+    var g = $('#qgrid');
+    if (g && !g.querySelector('.qbtn')) renderGrid();
   }
 
   function renderStopBtn(){
@@ -609,6 +625,7 @@
   setInterval(poll, 1000);
   setTimeout(poll, 400);
   setInterval(function(){ if (!state.connected) setStatus('bad','مفيش اتصال'); }, 6000);
+  setInterval(function(){ if (cfg.code && !cmdBusy) sendCmd('verify', {}, true); }, 15000);
 })();
 
 </script>
