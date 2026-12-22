@@ -576,7 +576,7 @@ try { state.view = LS.get('ah.view','one') === 'all' ? 'all' : 'one'; } catch(e)
         if (!sq || sq === lastRespSeq) return;
         lastRespSeq = sq;
         state.connected = true;
-        (function(){ var el=$('#status'); if (el && el.textContent === 'مفيش اتصال') setStatus('ok','متصل'); })();
+        (function(){ var el=$('#status'); if (el && (el.className === 'pill wait' || el.textContent === 'مفيش اتصال')) setStatus('ok','متصل'); })();
         if (r.kind === 'q'){
           try {
             var qs = JSON.parse(r.body || '[]');
