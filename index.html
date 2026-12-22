@@ -121,6 +121,7 @@
 <header>
   <div class="brand">كنترول المواعيد</div>
   <div id="status" class="pill">…</div>
+  <button class="icon-btn" id="gearBtn" title="الإعدادات">⚙</button>
   <button class="icon-btn" id="stopBtn">إيقاف</button>
 </header>
 <main>
@@ -132,24 +133,6 @@
         <button class="navbtn" id="nextQ">التالي ›</button>
       </div>
       <button class="ghost" id="repeatQ" style="margin-top:8px">كرر السؤال اللي على الشاشة</button>
-    </div>
-    <div class="card">
-      <h2>شكل العرض على الشاشة</h2>
-      <div class="srow"><span>حجم الخط</span></div>
-      <div class="sbtns" id="szBtns">
-        <button data-sz="0.8">صغير</button><button data-sz="1">عادي</button><button data-sz="1.3">كبير</button><button data-sz="1.7">كبير جدًا</button>
-      </div>
-      <div class="srow"><span>تحكم حر في الحجم</span></div>
-      <input type="range" id="szRange" min="50" max="220" step="5">
-      <div class="srow"><span>شفافية الخلفية</span></div>
-      <input type="range" id="dimRange" min="0" max="100" step="5">
-      <div class="srow"><span>مكان الكادر</span></div>
-      <div class="sbtns" id="posBtns"><button data-pos="top">فوق</button><button data-pos="center">وسط</button><button data-pos="bottom">تحت</button></div>
-      <div class="srow"><span>لون الكادر</span></div>
-      <div class="sbtns" id="thBtns"><button data-theme="green">أخضر</button><button data-theme="dark">أسود</button><button data-theme="blue">أزرق</button><button data-theme="amber">ذهبي</button><button data-theme="purple">بنفسجي</button><button data-theme="light">أبيض</button></div>
-      <button class="ghost" id="bareBtn">إخفاء الخلفية — الكلام بس</button>
-      <button class="ghost" id="bareBgBtn">خلفية خفيفة ١٥٪ جوه وضع الكلام بس</button>
-      <p class="muted">أي تغيير بيوصل شاشة اللابتوب في نفس اللحظة وبيتحفظ للجهاز.</p>
     </div>
     <div class="card">
       <h2>ملف العميل</h2>
@@ -237,6 +220,27 @@
     <div id="repBody"></div>
   </section>
 </main>
+  <section id="tab-style" class="hidden">
+    <div class="card">
+      <button class="ghost" id="backBtn" style="margin-bottom:10px">‹ رجوع للإجابات</button>
+      <h2>إعدادات العرض</h2>
+      <div class="srow"><span>حجم الخط</span></div>
+      <div class="sbtns" id="szBtns">
+        <button data-sz="0.8">صغير</button><button data-sz="1">عادي</button><button data-sz="1.3">كبير</button><button data-sz="1.7">كبير جدًا</button>
+      </div>
+      <div class="srow"><span>تحكم حر في الحجم</span></div>
+      <input type="range" id="szRange" min="50" max="220" step="5">
+      <div class="srow"><span>شفافية الخلفية</span></div>
+      <input type="range" id="dimRange" min="0" max="100" step="5">
+      <div class="srow"><span>مكان الكادر</span></div>
+      <div class="sbtns" id="posBtns"><button data-pos="top">فوق</button><button data-pos="center">وسط</button><button data-pos="bottom">تحت</button></div>
+      <div class="srow"><span>لون الكادر</span></div>
+      <div class="sbtns" id="thBtns"><button data-theme="green">أخضر</button><button data-theme="dark">أسود</button><button data-theme="blue">أزرق</button><button data-theme="amber">ذهبي</button><button data-theme="purple">بنفسجي</button><button data-theme="light">أبيض</button></div>
+      <button class="ghost" id="bareBtn">إخفاء الخلفية — الكلام بس</button>
+      <button class="ghost" id="bareBgBtn">خلفية خفيفة ١٥٪ جوه وضع الكلام بس</button>
+      <p class="muted">أي تغيير بيوصل شاشة اللابتوب في نفس اللحظة وبيتحفظ للجهاز.</p>
+    </div>
+  </section>
 <nav class="tabs">
   <button data-tab="answers" class="on">الإجابات</button>
   <button data-tab="questions">القايمة</button>
@@ -394,7 +398,7 @@
   }
 ];
 
-  var DEF = { url:'https://ugepczwwkzwhyqnjmeha.supabase.co', key:'sb_publishable_8Cd6ftmsM_lwcFFOcml_TA_BfXVgG3h', room:'ahmed-laptop' };
+  var DEF = { url:'https://ugepczwwkzwhyqnjmeha.supabase.co', key:'sb_publishable_8Cd6ftmsM_lwcFFOcml_TA_BfXVgG3h', room:'' };
 
   var LS = {
     get: function(k,d){ try{ var v=localStorage.getItem(k); return v==null?d:v; }catch(e){ return d; } },
@@ -412,9 +416,10 @@
   var cfg = {
     url: LS.get('ah.url', DEF.url),
     key: LS.get('ah.key', DEF.key),
-    room: (EX && EX.room) ? EX.room : (H.r || LS.get('ah.room', DEF.room)),
+    room: (H.r || LS.get('ah.room', '') || (EX && EX.room) || DEF.room),
     code: (EX && EX.code) ? EX.code : (H.t || '')
   };
+  var IS_EXT = (typeof location !== 'undefined' && location.protocol === 'chrome-extension:');
   var state = { questions: [], log: [], running: true, connected: false, view: 'one' };
 try { state.view = LS.get('ah.view','one') === 'all' ? 'all' : 'one'; } catch(e) {}
 
@@ -432,10 +437,13 @@ try { state.view = LS.get('ah.view','one') === 'all' ? 'all' : 'one'; } catch(e)
   }
   function saveProfiles(){ try { LS.set('ah.profiles', JSON.stringify(profiles)); } catch(e){} }
 
+  var HIDDEN_ON_PHONE = ['الجواز', 'الباسورد', 'passport', 'password'];
   function fillFromMap(txt, map){
     return String(txt == null ? '' : txt).replace(/\{\{\s*([^}]+?)\s*\}\}/g, function(m, k){
       var v = map[k];
-      return (v != null && String(v).trim() !== '') ? String(v) : m;
+      if (v != null && String(v).trim() !== '') return String(v);
+      if (HIDDEN_ON_PHONE.indexOf(k) >= 0) return '•••• (على اللابتوب)';
+      return '';
     });
   }
 
@@ -498,20 +506,33 @@ try { state.view = LS.get('ah.view','one') === 'all' ? 'all' : 'one'; } catch(e)
   }
 
   function api(path){ return String(cfg.url).replace(/\/+$/,'') + '/rest/v1/' + path; }
+  function hdr(extra){
+    var h = { apikey: cfg.key };
+    if (cfg.code) h['x-room-key'] = cfg.code;
+    return Object.assign(h, extra || {});
+  }
 
-  function post(row){
+  function post(row, room){
     return fetch(api('ah_relay'), {
       method:'POST',
-      headers:{ apikey:cfg.key, 'content-type':'application/json', prefer:'resolution=merge-duplicates,return=minimal' },
-      body: JSON.stringify(Object.assign({ room: cfg.room, seq: Date.now() }, row))
+      headers: hdr({ 'content-type':'application/json', prefer:'resolution=merge-duplicates,return=minimal' }),
+      body: JSON.stringify(Object.assign({ room: room || cfg.room, seq: Date.now() }, row))
     }).then(function(r){ return r.ok; }).catch(function(){ return false; });
   }
 
   function getRow(){
-    return fetch(api('ah_relay') + '?room=eq.' + encodeURIComponent(cfg.room) + '&select=seq,kind,label,body', { headers:{ apikey:cfg.key } })
-      .then(function(r){ return r.ok ? r.json() : []; })
-      .then(function(rows){ return (rows && rows[0]) || null; })
-      .catch(function(){ return null; });
+    function one(room){
+      return fetch(api('ah_relay') + '?room=eq.' + encodeURIComponent(room) + '&select=seq,kind,label,body', { headers: hdr() })
+        .then(function(r){ return r.ok ? r.json() : []; })
+        .then(function(rows){ return (rows && rows[0]) || null; })
+        .catch(function(){ return null; });
+    }
+    return Promise.all([one(cfg.room + ':ack'), one(cfg.room)]).then(function(a){
+      var x = a[0], y = a[1];
+      if (!x) return y;
+      if (!y) return x;
+      return (Number(x.seq) || 0) >= (Number(y.seq) || 0) ? x : y;
+    }).catch(function(){ return null; });
   }
 
   var pending = {};
@@ -534,9 +555,10 @@ try { state.view = LS.get('ah.view','one') === 'all' ? 'all' : 'one'; } catch(e)
     var tries = 0;
     function done(){ cmdBusy = false; setTimeout(pump, 60); }
     function attempt(){
+      try { post(row, cfg.room + ':cmd'); } catch(e) {}
       post(row).then(function(ok){
         if (!ok){
-          if (tries++ < 1) { setTimeout(attempt, 900); return; }
+          if (tries++ < 2) { setTimeout(attempt, 400); return; }
           state.connected = false; setStatus('bad','مفيش اتصال'); toast('مش قادر يبعت — شوف الشبكة'); done(); return;
         }
         if (!c.waitAck) { done(); return; }
@@ -545,8 +567,9 @@ try { state.view = LS.get('ah.view','one') === 'all' ? 'all' : 'one'; } catch(e)
           if (!pending[String(seq)]) return;
           delete pending[String(seq)];
           if (tries++ < 2) { attempt(); return; }
-          toast(cfg.code ? 'الوصول ملغي أو الإضافة مقفولة' : 'الإضافة ما ردتش');
-          setStatus('bad', cfg.code ? 'الوصول ملغي' : 'مفيش رد');
+          toast('الرد اتأخر شوية — جرّب الزرار تاني');
+          if (hbAt && Date.now() - hbAt < 20000) { setStatus('ok', 'متصل'); }
+          else { setStatus('bad', 'مفيش رد'); }
           done();
         }, 1600);
       });
@@ -568,7 +591,8 @@ try { state.view = LS.get('ah.view','one') === 'all' ? 'all' : 'one'; } catch(e)
   }
 
   function pollResp(){
-    fetch(api('ah_relay') + '?room=eq.' + encodeURIComponent(cfg.room + ':resp') + '&select=seq,kind,label,body', { headers:{ apikey: cfg.key } })
+    if (!cfg.room) return;
+    fetch(api('ah_relay') + '?room=eq.' + encodeURIComponent(cfg.room + ':resp') + '&select=seq,kind,label,body', { headers: hdr() })
       .then(function(r){ return r.ok ? r.json() : []; })
       .then(function(rows){
         var r = rows && rows[0]; if (!r) return;
@@ -593,11 +617,12 @@ try { state.view = LS.get('ah.view','one') === 'all' ? 'all' : 'one'; } catch(e)
       })
       .catch(function(){});
   }
-  setInterval(pollResp, 2500);
-  setTimeout(pollResp, 900);
+  setInterval(pollResp, 1200);
+  setTimeout(pollResp, 500);
 
   function pollVals(){
-    fetch(api('ah_relay') + '?room=eq.' + encodeURIComponent(cfg.room + ':vals') + '&select=seq,kind,body', { headers:{ apikey: cfg.key } })
+    if (!cfg.room) return;
+    fetch(api('ah_relay') + '?room=eq.' + encodeURIComponent(cfg.room + ':vals') + '&select=seq,kind,body', { headers: hdr() })
       .then(function(r){ return r.ok ? r.json() : []; })
       .then(function(rows){
         var r = rows && rows[0]; if (!r) return;
@@ -608,12 +633,35 @@ try { state.view = LS.get('ah.view','one') === 'all' ? 'all' : 'one'; } catch(e)
       })
       .catch(function(){});
   }
-  setInterval(pollVals, 2500);
-  setTimeout(pollVals, 1200);
+  setInterval(pollVals, 1500);
+  setTimeout(pollVals, 700);
+
+  var hbAt = 0;
+  function pollHb(){
+    if (!cfg.room) return;
+    fetch(api('ah_relay') + '?room=eq.' + encodeURIComponent(cfg.room + ':hb') + '&select=seq,body', { headers: hdr() })
+      .then(function(r){ return r.ok ? r.json() : []; })
+      .then(function(rows){
+        var r = rows && rows[0]; if (!r) return;
+        var o = {}; try { o = JSON.parse(r.body || '{}'); } catch(e){}
+        var t = Number(o.t) || Number(r.seq) || 0;
+        if (!t) return;
+        hbAt = t;
+        if (Date.now() - t < 15000) {
+          state.connected = true;
+          var el = $('#status');
+          if (el && (el.className === 'pill wait' || el.textContent === 'مفيش اتصال')) setStatus('ok','متصل');
+        }
+      })
+      .catch(function(){});
+  }
+  setInterval(pollHb, 2500);
+  setTimeout(pollHb, 600);
 
   function poll(){
+    if (!cfg.room) return;
     getRow().then(function(row){
-      if (!row){ state.connected = false; setStatus('bad','مفيش اتصال'); warnOnce('offline', 'اللابتوب مش متصل — شوف الإضافة'); return; }
+      if (!row){ return; }
       var seq = Number(row.seq) || 0;
       if (!seq || seq === lastSeq) return;
       lastSeq = seq;
@@ -630,7 +678,7 @@ try { state.view = LS.get('ah.view','one') === 'all' ? 'all' : 'one'; } catch(e)
           return;
         }
         if (row.body === 'blocked') { revoked('الجهاز محظور', 'الجهاز ده اتحظر من صاحب اللابتوب. مش هيفتح تاني بنفس اللينك.'); return; }
-        if (row.body === 'denied') { revoked(); return; }
+        if (row.body === 'denied') { state.connected = true; setStatus('ok','متصل'); toast('الرمز مش معروف على اللابتوب — الأوامر مرفوضة، اعمل لينك/ملف جديد من الإضافة'); return; }
         if (row.body === 'stopped') { state.running = false; locked(); renderStopBtn(); return; }
         if (row.body === 'running') { state.running = true; unlock(); renderStopBtn(); setStatus('ok','متصل'); return; }
         state.running = true; unlock(); renderStopBtn();
@@ -664,7 +712,8 @@ try { state.view = LS.get('ah.view','one') === 'all' ? 'all' : 'one'; } catch(e)
     var g = $('#qgrid');
     if (g) g.innerHTML = '<div class="muted" style="font-size:16px;line-height:1.9;padding:8px">' +
       '<b style="color:#ff9b9b">' + (title || 'الوصول ملغي') + '</b><br>' +
-      (note || 'الرمز ده اتلغى. اطلب رمز جديد من الإضافة على اللابتوب.') + '</div>';
+      (note || 'الرمز ده اتلغى. اطلب رمز جديد من الإضافة على اللابتوب.') + '<br>' +
+      '<button class="ghost" style="margin-top:10px" onclick="location.reload()">إعادة المحاولة</button></div>';
   }
 
   function locked(){
@@ -1326,7 +1375,7 @@ try { state.view = LS.get('ah.view','one') === 'all' ? 'all' : 'one'; } catch(e)
     if (!b) return;
     var tab = b.getAttribute('data-tab');
     Array.prototype.forEach.call(document.querySelectorAll('nav.tabs button'), function(x){ x.classList.toggle('on', x === b); });
-    ['answers','questions','report'].forEach(function(t){
+    ['answers','questions','report','style'].forEach(function(t){
       var el = document.getElementById('tab-' + t);
       if (el) el.classList.toggle('hidden', t !== tab);
     });
@@ -1336,6 +1385,19 @@ try { state.view = LS.get('ah.view','one') === 'all' ? 'all' : 'one'; } catch(e)
       sendCmd('logreq', {}, false);
     }
   });
+
+  function showTab(tab){
+    Array.prototype.forEach.call(document.querySelectorAll('nav.tabs button'), function(x){ x.classList.toggle('on', x.getAttribute('data-tab') === tab); });
+    ['answers','questions','report','style'].forEach(function(t){
+      var el = document.getElementById('tab-' + t);
+      if (el) el.classList.toggle('hidden', t !== tab);
+    });
+    if (tab === 'questions') renderEdit();
+  }
+  (function(){
+    var g = $('#gearBtn'); if (g) g.addEventListener('click', function(){ showTab('style'); });
+    var b = $('#backBtn'); if (b) b.addEventListener('click', function(){ showTab('answers'); });
+  })();
 
   $('#status').addEventListener('click', function(){
     var r = prompt('اسم الغرفة (room):', cfg.room);
@@ -1541,12 +1603,23 @@ try { state.view = LS.get('ah.view','one') === 'all' ? 'all' : 'one'; } catch(e)
   renderNav();
   syncStyleUI();
   renderStopBtn();
+  if (!cfg.room){
+    setStatus('bad','مفيش غرفة');
+    var g1 = $('#qgrid');
+    if (g1) g1.innerHTML = '<div style="padding:16px 6px;text-align:center;line-height:2">' +
+      '<div style="font-size:38px">🔒</div><b style="font-size:18px">افتح اللينك أو ملف الكنترول</b>' +
+      '<div class="muted" style="font-size:15px;margin-top:8px">الصفحة دي من غير غرفة، فمش بتدخل أي جلسة.</div></div>';
+    return;
+  }
   setStatus('wait','بيتصل…');
   if (cfg.code) sendCmd('verify', {}, true);
   sendCmd('qreq', {}, false);
-  setInterval(poll, 1000);
-  setTimeout(poll, 400);
-  setInterval(function(){ if (!state.connected) setStatus('bad','مفيش اتصال'); }, 6000);
+  setInterval(poll, 800);
+  setTimeout(poll, 250);
+  setInterval(function(){
+    if (!state.connected) { setStatus('bad','مفيش اتصال'); return; }
+    if (hbAt && Date.now() - hbAt > 20000) { state.connected = false; setStatus('bad','مفيش اتصال'); }
+  }, 6000);
   setInterval(function(){ if (cfg.code && !cmdBusy) sendCmd('verify', {}, true); }, 15000);
 })();
 </script>
