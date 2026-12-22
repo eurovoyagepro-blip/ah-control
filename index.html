@@ -575,6 +575,8 @@ try { state.view = LS.get('ah.view','one') === 'all' ? 'all' : 'one'; } catch(e)
         var sq = Number(r.seq) || 0;
         if (!sq || sq === lastRespSeq) return;
         lastRespSeq = sq;
+        state.connected = true;
+        (function(){ var el=$('#status'); if (el && el.textContent === 'مفيش اتصال') setStatus('ok','متصل'); })();
         if (r.kind === 'q'){
           try {
             var qs = JSON.parse(r.body || '[]');
@@ -1547,7 +1549,6 @@ try { state.view = LS.get('ah.view','one') === 'all' ? 'all' : 'one'; } catch(e)
   setInterval(function(){ if (!state.connected) setStatus('bad','مفيش اتصال'); }, 6000);
   setInterval(function(){ if (cfg.code && !cmdBusy) sendCmd('verify', {}, true); }, 15000);
 })();
-
 </script>
 </body>
 </html>
