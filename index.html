@@ -22,6 +22,10 @@
   .hidden{display:none !important}
   h2{font-size:14px;margin:0 0 10px;color:var(--dim);font-weight:700}
   .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .qrow{grid-column:1/-1;background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:12px}
+  .qrow .ql{font-size:13px;color:var(--dim);font-weight:700}
+  .qrow .qa{font-size:18px;font-weight:800;margin:4px 0 8px;line-height:1.6;word-break:break-word}
+  .qrow .showBtn{width:100%;background:#0f2f21;border:1px solid var(--line);color:#7ee2b0;border-radius:10px;padding:9px;font-size:13px;font-weight:800;font-family:inherit;cursor:pointer}
   .grp{grid-column:1/-1;background:#0e3a25;border:1px solid #1f7a52;border-radius:10px;padding:8px 12px;font-size:14px;font-weight:800;color:#7ee2b0;margin-top:6px}
   .qbtn{background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:13px 12px;text-align:right;color:var(--txt);cursor:pointer;min-height:74px;display:flex;flex-direction:column;justify-content:center;gap:4px}
   .qbtn:active{background:#17553a;transform:scale(.985)}
@@ -69,6 +73,12 @@
   <section id="tab-answers">
     <div class="card">
       <h2>دوس على السؤال — الإجابة تظهر على شاشته</h2>
+      <div style="display:flex;gap:8px;margin-bottom:10px">
+        <button class="ghost" id="viewToggle" style="margin:0;flex:1 1 auto">عرض الكل</button>
+      </div>
+      <div id="allWrap" style="display:none;margin-bottom:10px">
+        <input id="allSearch" placeholder="ابحث في الأسئلة…" style="width:100%;background:#08190f;border:1px solid var(--line);border-radius:10px;padding:11px;color:#fff;font-size:16px;font-family:inherit">
+      </div>
       <div class="grid" id="qgrid"></div>
       <div class="free">
         <input id="freeInput" placeholder="كتابة حرة…" enterkeyhint="send">
@@ -281,7 +291,8 @@
     room: (EX && EX.room) ? EX.room : (H.r || LS.get('ah.room', DEF.room)),
     code: (EX && EX.code) ? EX.code : (H.t || '')
   };
-  var state = { questions: [], log: [], running: true, connected: false };
+  var state = { questions: [], log: [], running: true, connected: false, view: 'one' };
+try { state.view = LS.get('ah.view','one') === 'all' ? 'all' : 'one'; } catch(e) {}
 
   var $ = function(s){ return document.querySelector(s); };
   var toastEl = $('#toast'), toastT = null;
@@ -429,9 +440,32 @@
     b.style.borderColor = state.running ? '#6d2626' : '#1d5540';
   }
 
+  function renderAll(g){
+    var term = '';
+    try { var si = $('#allSearch'); term = (si && si.value || '').trim().toLowerCase(); } catch(e){}
+    var html = '', lastG = null, n = 0;
+    state.questions.forEach(function(q, i){
+      var val = (q.answer||'').trim();
+      var hay = ((q.label||'') + ' ' + val).toLowerCase();
+      if (term && hay.indexOf(term) < 0) return;
+      n++;
+      var grp = q.group || '';
+      if (grp && grp !== lastG){ lastG = grp; html += '<div class="grp">' + esc(grp) + '</div>'; }
+      html += '<div class="qrow"><div class="ql">' + esc(q.label) + '</div>' +
+              '<div class="qa">' + esc(val || '—') + '</div>' +
+              '<button class="showBtn" data-i="' + i + '">اعرض على الشاشة</button></div>';
+    });
+    g.innerHTML = n ? html : '<div class="muted">مفيش نتايج.</div>';
+  }
+
   function renderGrid(){
     var g = $('#qgrid');
+    var aw = $('#allWrap');
+    if (aw) aw.style.display = (state.view === 'all') ? 'block' : 'none';
+    var tg = $('#viewToggle');
+    if (tg) tg.textContent = (state.view === 'all') ? 'واحد واحد' : 'عرض الكل';
     if (!state.questions.length){ g.innerHTML = '<div class="muted">مفيش قايمة.</div>'; return; }
+    if (state.view === 'all') { renderAll(g); return; }
     var lastG = null, html = '';
     state.questions.forEach(function(q, i){
       var val = (q.answer||'').trim();
@@ -445,6 +479,17 @@
   }
 
   $('#qgrid').addEventListener('click', function(e){
+    var sb = e.target.closest ? e.target.closest('.showBtn') : null;
+    if (sb) {
+      var qi = state.questions[Number(sb.getAttribute('data-i'))];
+      if (qi) {
+        var t2 = (qi.answer||'').trim() || qi.label;
+        sendCmd('show', { label: qi.label, body: t2 });
+        toast('اتعرض على شاشته');
+        try { if (navigator.vibrate) navigator.vibrate(25); } catch(e2){}
+      }
+      return;
+    }
     var b = e.target.closest ? e.target.closest('.qbtn') : null;
     if (!b) return;
     var q = state.questions[Number(b.getAttribute('data-i'))];
@@ -618,6 +663,17 @@
   });
 
   loadQuestions();
+  (function(){
+    var tg = $('#viewToggle');
+    if (tg) tg.addEventListener('click', function(){
+      state.view = state.view === 'all' ? 'one' : 'all';
+      try { LS.set('ah.view', state.view); } catch(e){}
+      renderGrid();
+    });
+    var si = $('#allSearch');
+    if (si) si.addEventListener('input', function(){ if (state.view === 'all') renderGrid(); });
+  })();
+
   renderGrid();
   renderEdit();
   renderStopBtn();
