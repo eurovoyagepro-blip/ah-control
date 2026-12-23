@@ -514,6 +514,17 @@ try { state.view = LS.get('ah.view','one') === 'all' ? 'all' : 'one'; } catch(e)
   var toastEl = $('#toast'), toastT = null;
   function toast(m){ toastEl.textContent=m; toastEl.classList.add('on'); clearTimeout(toastT); toastT=setTimeout(function(){toastEl.classList.remove('on');},2600); }
   function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c];}); }
+  /* أي عرض للتقرير: من غير لينكات */
+  function noUrl(t){
+    return String(t == null ? '' : t)
+      .replace(/https?:\/\/\S+/gi, '')
+      .replace(/www\.\S+/gi, '')
+      .replace(/\s{2,}/g, ' ')
+      .trim();
+  }
+  function arNum(n){
+    return String(n == null ? '' : n).replace(/[0-9]/g, function(d){ return '٠١٢٣٤٥٦٧٨٩'.charAt(Number(d)); });
+  }
   function timeStr(ts){ try{ return new Date(ts).toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit',second:'2-digit'}); }catch(e){ return new Date(ts).toLocaleTimeString(); } }
   function dateStr(ts){ try{ return new Date(ts).toLocaleDateString('ar-EG',{weekday:'long',day:'numeric',month:'long',year:'numeric'}); }catch(e){ return new Date(ts).toLocaleDateString(); } }
   function setStatus(kind,text){ var el=$('#status'); el.className='pill '+kind; el.textContent=text; }
@@ -1153,9 +1164,9 @@ try { state.view = LS.get('ah.view','one') === 'all' ? 'all' : 'one'; } catch(e)
 
   function stepText(e){
     if (!e) return '';
-    if (e.kind === 'page') return shortPage(e);
-    var lab = String(e.label || e.name || '').trim();
-    var v = (e.value == null ? '' : String(e.value)).trim();
+    if (e.kind === 'page') return noUrl(shortPage(e));
+    var lab = noUrl(e.label || e.name || '').trim();
+    var v = noUrl(e.value).trim();
     if (e.kind === 'submit') return lab || 'إرسال';
     if (v) return (lab ? lab + ': ' : '') + v;
     return lab || 'خانة';
@@ -1183,8 +1194,8 @@ try { state.view = LS.get('ah.view','one') === 'all' ? 'all' : 'one'; } catch(e)
 
   function cleanStep(e){
     if (!e) return '';
-    var lab = String(e.label || e.name || '').trim();
-    var v = (e.value == null ? '' : String(e.value)).replace(/\s*\n+\s*/g, ' — ').trim();
+    var lab = noUrl(e.label || e.name || '').trim();
+    var v = noUrl(e.value).replace(/\s*\n+\s*/g, ' — ').trim();
     if (e.kind === 'submit') return 'ضغطت ' + (lab || 'زرار الإرسال');
     if (e.kind === 'answer') return 'اخترت' + (lab ? ' «' + lab + '»' : '') + (v ? ': ' + v : '');
     if (e.kind === 'mark') return 'علّمت «' + (lab || 'سؤال') + '»' + (v ? ': ' + v : '');
@@ -1251,20 +1262,22 @@ try { state.view = LS.get('ah.view','one') === 'all' ? 'all' : 'one'; } catch(e)
   function renderStages(events){
     var stages = buildStages(events);
     return stages.map(function(st, i){
-      var rows = st.events.map(function(e, j){
-        var cls = e.kind === 'page' ? 'p' : (e.kind === 'field' ? 'f' : (e.kind === 'submit' ? 's' : (e.kind === 'answer' ? 'a' : '')));
-        var u = (e.kind !== 'page' && e.url) ? '<div class="tlu">' + esc(e.url) + '</div>' : '';
+      var pairs = [];
+      (st.events || []).forEach(function(e, j){ if (e && e.kind !== 'page' && e.kind !== 'dur') pairs.push({ e: e, j: j }); });
+      if (!pairs.length) return '';
+      var rows = pairs.map(function(p, n){
+        var e = p.e;
+        var cls = e.kind === 'field' ? 'f' : (e.kind === 'submit' ? 's' : (e.kind === 'answer' ? 'a' : ''));
         return '<div class="tlrow ' + cls + '">' +
-          '<div class="tlt"><span class="tm">' + hm(e.ts) + ':' + secOf(e.ts) + '</span>' +
-          '<span class="tag">' + esc(stepKind(e.kind, e)) + '</span>' +
-          '<button class="showBtn mini" data-stage="' + i + '" data-step="' + j + '">عرض</button></div>' +
-          '<div class="tlb">' + esc(stepText(e)) + '</div>' + u + '</div>';
+          '<div class="tlt"><span class="tm">' + arNum(n + 1) + ')</span>' +
+          '<button class="showBtn mini" data-stage="' + i + '" data-step="' + p.j + '">عرض</button></div>' +
+          '<div class="tlb">' + esc(cleanStep(e)) + '</div></div>';
       }).join('');
       return '<div class="rep-stage"><div class="rsh">' +
-        '<span class="rname">' + esc(st.name) + '</span>' +
-        '<span class="rcnt">' + st.events.length + ' خطوة</span>' +
+        '<span class="rname">الصفحة ' + arNum(stageOrdinal(i)) + '</span>' +
+        '<span class="rcnt">' + arNum(pairs.length) + ' خطوة</span>' +
         '<button class="showBtn mini" data-stage="' + i + '">عرض المرحلة</button></div>' +
-        '<div class="tl">' + (rows || '<div class="muted">مفيش خطوات في الشاشة دي.</div>') + '</div></div>';
+        '<div class="tl">' + rows + '</div></div>';
     }).join('');
   }
 
@@ -1291,17 +1304,17 @@ try { state.view = LS.get('ah.view','one') === 'all' ? 'all' : 'one'; } catch(e)
       var rows = p.fields.map(function(f, fi){
         var key = f.id || ('p' + (p.ts||'') + '_' + fi);
         var hidden = !!f.secret && !!hiddenVals[key];
-        var cell = (hidden ? '<span class="mask">••••••••</span>' : '<span dir="auto">' + esc(f.value) + '</span>') +
+        var cell = (hidden ? '<span class="mask">••••••••</span>' : '<span dir="auto">' + esc(noUrl(f.value)) + '</span>') +
           (f.secret ? ' <button class="revealBtn" data-key="' + esc(key) + '">' + (hidden ? 'إظهار' : 'إخفاء') + '</button>' : '');
         return '<tr><td class="k">' + esc(f.label||f.name||'خانة') + '</td><td class="v">' +
           '<span style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">' + cell +
           '<button class="showBtn mini" data-page="' + pi + '" data-fld="' + fi + '">عرض</button></span></td><td class="t">' + hm(f.ts) + '</td></tr>';
       }).join('');
       var ans = p.answers.map(function(a, ai){ return '<div class="ans"><b>' + esc(a.label||'إجابة') + ' · ' + hms(a.ts) + '</b>' +
-        '<span style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">' + esc(a.value) +
+        '<span style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">' + esc(noUrl(a.value)) +
         '<button class="showBtn mini" data-page="' + pi + '" data-ans="' + ai + '">عرض</button></span></div>'; }).join('');
-      return '<div class="rep-page"><h3>' + esc(p.title) +
-        ' <button class="showBtn mini" data-page="' + pi + '">عرض المرحلة</button></h3><div class="u">' + esc(p.url) + '</div><div class="t">' + hms(p.ts) + '</div>' + ans +
+      return '<div class="rep-page"><h3>' + esc(noUrl(p.title)) +
+        ' <button class="showBtn mini" data-page="' + pi + '">عرض المرحلة</button></h3><div class="t">' + hms(p.ts) + '</div>' + ans +
         (rows ? '<table><thead><tr><th>الخانة</th><th>القيمة</th><th>الوقت</th></tr></thead><tbody>' + rows + '</tbody></table>' : '<div class="muted">مفيش خانات متسجلة.</div>') + '</div>';
     }).join('');
   }
@@ -1318,7 +1331,7 @@ try { state.view = LS.get('ah.view','one') === 'all' ? 'all' : 'one'; } catch(e)
     if (!picks.length && !types.length) return '';
     function rows(list){
       return list.map(function(x){
-        return '<div class="statrow"><span class="sn" style="min-width:auto">' + hms(x.ts) + '</span><span><b>' + esc(x.label) + ':</b> ' + esc(String(x.value)).slice(0,120) + '</span></div>';
+        return '<div class="statrow"><span><b>' + esc(noUrl(x.label)) + ':</b> ' + esc(noUrl(String(x.value))).slice(0,120) + '</span></div>';
       }).join('');
     }
     return '<div class="card"><h2>ملخص سريع</h2>' +
@@ -1326,6 +1339,16 @@ try { state.view = LS.get('ah.view','one') === 'all' ? 'all' : 'one'; } catch(e)
       (types.length ? '<div class="srow"><span>اللي كتبته</span></div>' + rows(types) : '') +
       '<button class="ghost" id="repDetails" style="margin-top:8px">تفاصيل الموقع — كل خطوة بوقتها</button>' +
       '</div>';
+  }
+
+  /* عنوان التقرير: «حجز موعد — اسم الموقع» من عنوان أول صفحة فيها خطوات، من غير أي لينك */
+  function reportTitleHtml(events){
+    var stages = buildStages(events || []), raw = '';
+    for (var i = 0; i < stages.length; i++){
+      if (cleanActs(stages[i].events).length){ raw = shortPage(stages[i].events[0]) || ''; break; }
+    }
+    var name = noUrl(raw).split(/[—–|·]/)[0].split('/')[0].trim();
+    return '<div class="card"><h2 style="margin:0;font-size:16px;color:#fff">حجز موعد' + (name ? ' — ' + esc(name) : '') + '</h2></div>';
   }
 
   function renderReport(){
@@ -1336,7 +1359,7 @@ try { state.view = LS.get('ah.view','one') === 'all' ? 'all' : 'one'; } catch(e)
     state.stages = stages;
     var s = stats(events);
     $('#repSummary').innerHTML = '<b>' + stages.length + '</b> مرحلة · <b>' + s.pages + '</b> صفحة · <b>' + s.fields + '</b> خانة · <b>' + s.answers + '</b> إجابة · <b>' + s.marks + '</b> علامة · ' + dateStr(events[0].ts);
-    if (body) body.innerHTML = summaryHtml(events) + ((repView === 'pages') ? renderPages(events) : renderStages(events));
+    if (body) body.innerHTML = reportTitleHtml(events) + summaryHtml(events) + ((repView === 'pages') ? renderPages(events) : renderStages(events));
     var det = $('#repDetails');
     if (det) det.addEventListener('click', function () { repView = 'pages'; try { LS.set('ah.repview','pages'); } catch(e){} renderReport(); });
     var conf = {};
