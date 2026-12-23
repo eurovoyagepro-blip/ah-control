@@ -125,7 +125,14 @@
   <button class="icon-btn" id="stopBtn">إيقاف</button>
 </header>
 <main>
-  <section id="tab-answers">
+    <section id="tab-answers">
+    <div class="card">
+      <button class="ghost" id="hideOverlay" style="margin:0 0 8px">إخفاء العرض من على شاشته</button>
+      <div class="free">
+        <input id="freeInput" placeholder="كتابة حرة…" enterkeyhint="send">
+        <button class="send" id="freeSend">إرسال</button>
+      </div>
+    </div>
     <div class="card navcard">
       <div class="navrow">
         <button class="navbtn" id="prevQ">‹ السابق</button>
@@ -176,11 +183,6 @@
         <p class="muted" style="margin:6px 0 0">جنب أي سؤال: «تعديل» تكتب إجابتك بنفسك، و«رجّع الأصلي» بيرجّعه زي الأول.</p>
       </div>
       <div class="grid" id="qgrid"></div>
-      <div class="free">
-        <input id="freeInput" placeholder="كتابة حرة…" enterkeyhint="send">
-        <button class="send" id="freeSend">إرسال</button>
-      </div>
-      <button class="ghost" id="hideOverlay">إخفاء العرض من على شاشته</button>
     </div>
     <div class="card">
       <h2>آخر اللي اتبعت</h2>
@@ -252,6 +254,7 @@
   <button data-tab="report">التقرير</button>
 </nav>
 <div class="toast" id="toast"></div>
+<script>window.AH_CFG={room:"",code:""};</script>
 <script>
 (function(){
   'use strict';
@@ -403,7 +406,7 @@
   }
 ];
 
-  var DEF = { url:'https://ugepczwwkzwhyqnjmeha.supabase.co', key:'sb_publishable_8Cd6ftmsM_lwcFFOcml_TA_BfXVgG3h', room:'' };
+  var DEF = { url:'https://ugepczwwkzwhyqnjmeha.supabase.co', key:'sb_publishable_8Cd6ftmsM_lwcFFOcml_TA_BfXVgG3h', room:'ahmed-laptop' };
 
   var LS = {
     get: function(k,d){ try{ var v=localStorage.getItem(k); return v==null?d:v; }catch(e){ return d; } },
@@ -1096,12 +1099,13 @@ try { state.view = LS.get('ah.view','one') === 'all' ? 'all' : 'one'; } catch(e)
 
   /* ================= التقرير: بالمراحل + خط زمني ================= */
   var STAGE_DEFS = [
-    { name:'٦) التحقق والفيديو', re:'video|verific|captcha|puzzle|sphinx|لغز|فيديو|تحقق|تحقّق|otp|recaptcha' },
-    { name:'٥) الرسوم والتقديم', re:'fee|fees|payment|pagament|pay|رسوم|الرسوم|دفع|upload|رفع|allega|attach|مستند|أوراق' },
-    { name:'٤) اختيار الموعد', re:'appuntament|appointment|calendar|slot|reserv|جدول|موعد|ميعاد' },
-    { name:'٣) رقم البروتوكول', re:'protocol|protocoll|بروتوكول|nulla|osta|نولا' },
-    { name:'٢) بيانات الجواز', re:'passport|passaport|جواز' },
-    { name:'١) المركز ونوع التأشيرة', re:'visa|visto|تأشيرة|centre|center|almaviva|booking|book|حجز|tipo' }
+    { name:'٦) التأكيد والإرسال', re:'confirm|conferma|submit|invia|إرسال|تأكيد|تاكيد' },
+    { name:'٥) الموعد', re:'appuntament|appointment|calendar|slot|موعد|ميعاد' },
+    { name:'٤) بيانات العميل', re:'passport|passaport|جواز|nome|name|cognome|الاسم|اسم' },
+    { name:'٣) نوع التأشيرة', re:'visa|visto|تأشيرة|تاشيرة' },
+    { name:'٢) نوع العقد', re:'contract|contratto|tipo contratto|عقد' },
+    { name:'١) المركز والفرع', re:'centre|center|almaviva|sede|branch|فرع|مركز|city|مدينة' },
+    { name:'٠) تسجيل الدخول', re:'login|accedi|sign in|user|utente|email|password|دخول|يوزر|باسورد' }
   ];
   var STAGE_GENERAL = 'عام / قبل الفيديو';
   var STAGE_LOGIN = '٠) الدخول للحساب';
@@ -1123,105 +1127,102 @@ try { state.view = LS.get('ah.view','one') === 'all' ? 'all' : 'one'; } catch(e)
     return best;
   }
 
-  function buildStages(events){
-    var segs = [], cur = null;
-    (events || []).forEach(function(e){
-      if (e.kind === 'page'){ cur = { page:e, events:[e] }; segs.push(cur); return; }
-      if (!cur){ cur = { page:null, events:[] }; segs.push(cur); }
-      cur.events.push(e);
-    });
-    segs.forEach(function(s){
-      var hay = s.page ? ((s.page.title||'') + ' ' + (s.page.url||'')) : '';
-      s.events.forEach(function(e){ hay += ' ' + (e.label||'') + ' ' + (e.name||'') + ' ' + String(e.value||'').slice(0,120); });
-      s.stage = classifyStage(hay);
-    });
-    var order = [STAGE_LOGIN].concat(STAGE_DEFS.slice().reverse().map(function(s){ return s.name; })).concat([STAGE_GENERAL]);
-    var map = {};
-    segs.forEach(function(s){ (map[s.stage] = map[s.stage] || []).push(s); });
-    var out = [];
-    order.forEach(function(name){
-      if (!map[name]) return;
-      var evs = [];
-      map[name].forEach(function(s){ evs = evs.concat(s.events); });
-      evs.sort(function(a,b){ return (a.ts||0)-(b.ts||0); });
-      out.push({ name:name, events:evs });
-    });
-    return out;
+  function shortPage(e){
+    var t = String((e && e.title) || '').trim();
+    if (t && t.length > 2) return t.slice(0, 70);
+    try { var u = new URL(e.url); return (u.hostname.replace(/^www\./, '') + u.pathname).slice(0, 70); } catch (x) { return String((e && e.url) || 'صفحة').slice(0, 70); }
+  }
+
+  function pad2(n){ n = Number(n) || 0; return (n < 10 ? '0' : '') + n; }
+  function hm(ts){ try { var d = new Date(ts); return pad2(d.getHours()) + ':' + pad2(d.getMinutes()); } catch(e){ return ''; } }
+  function hms(ts){ try { var d = new Date(ts); return pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + ':' + pad2(d.getSeconds()); } catch(e){ return ''; } }
+  function secOf(ts){ try { return pad2(new Date(ts).getSeconds()); } catch(e){ return '00'; } }
+
+  function stepKind(k, e){
+    if (k === 'page') return 'فتحت صفحة';
+    if (k === 'submit') return 'ضغطت';
+    if (k === 'mark') return 'علّمت';
+    if (k === 'answer') return 'اخترت';
+    if (k === 'field'){
+      var t = String((e && e.type) || '').toLowerCase();
+      if (t === 'select' || t === 'select-one' || t === 'radio' || t === 'checkbox' || t === 'date') return 'اخترت';
+      return 'كتبت';
+    }
+    return 'خطوة';
+  }
+
+  function stepText(e){
+    if (!e) return '';
+    if (e.kind === 'page') return shortPage(e);
+    var lab = String(e.label || e.name || '').trim();
+    var v = (e.value == null ? '' : String(e.value)).trim();
+    if (e.kind === 'submit') return lab || 'إرسال';
+    if (v) return (lab ? lab + ': ' : '') + v;
+    return lab || 'خانة';
   }
 
   function buildPages(events){
     var pages = [], cur = null;
     (events || []).forEach(function(e){
-      if (e.kind === 'page'){ cur = { title:e.title||e.url||'صفحة', url:e.url||'', ts:e.ts, fields:[], answers:[], submits:[] }; pages.push(cur); return; }
-      if (!cur){ cur = { title:'قبل أي صفحة', url:'', ts:e.ts, fields:[], answers:[], submits:[] }; pages.push(cur); }
+      var url = e.url || '';
+      if (!cur || (url && url !== cur.url)){
+        cur = { url: url, title: shortPage(e), ts: e.ts, fields: [], answers: [], marks: [], submits: 0 };
+        pages.push(cur);
+      }
       if (e.kind === 'field') cur.fields.push(e);
       else if (e.kind === 'answer') cur.answers.push(e);
-      else if (e.kind === 'submit') cur.submits.push(e);
+      else if (e.kind === 'mark') cur.marks.push(e);
+      else if (e.kind === 'submit') cur.submits++;
     });
     return pages;
   }
 
-  function stepKind(k){ return k==='page' ? 'صفحة' : k==='field' ? 'خانة' : k==='submit' ? 'إرسال' : k==='answer' ? 'إجابة على الشاشة' : k==='mark' ? 'علامة' : k==='dur' ? 'مدة' : 'خطوة'; }
-
-  function ltrVal(v){
-    var s = String(v == null ? '' : v);
-    return /^[\d\-\/.:+\s]+$/.test(s) ? ('\u200E' + s + '\u200E') : s;
-  }
-
-  function stepText(e){
-    if (!e) return '';
-    if (e.kind === 'page') return (e.title || e.url || 'صفحة') + (e.url ? ('\n' + e.url) : '');
-    if (e.kind === 'field') return (e.label || e.name || 'خانة') + ': ' + (e.secret ? '••••••••' : ltrVal(e.value));
-    if (e.kind === 'submit') return 'إرسال فورم' + (e.label ? (': ' + e.label) : '');
-    if (e.kind === 'answer') return (e.label || 'إجابة') + ': ' + (e.value || '');
-    if (e.kind === 'mark') return (e.value || '') + ' — ' + (e.label || '');
-    if (e.kind === 'dur') return 'قعد ' + (e.value || '0') + ' ثانية — ' + (e.label || '');
-    return e.label || '';
-  }
-
-  function pad2(n){ return String(n).padStart(2,'0'); }
-  function hm(ts){ try { var d=new Date(ts); return pad2(d.getHours()) + ':' + pad2(d.getMinutes()); } catch(e){ return '—'; } }
-  function hms(ts){ try { var d=new Date(ts); return pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + ':' + pad2(d.getSeconds()); } catch(e){ return '—'; } }
-
   function stats(events){
-    var ev = events || [];
-    return {
-      pages: ev.filter(function(e){ return e.kind==='page'; }).length,
-      fields: ev.filter(function(e){ return e.kind==='field'; }).length,
-      answers: ev.filter(function(e){ return e.kind==='answer'; }).length,
-      submits: ev.filter(function(e){ return e.kind==='submit'; }).length,
-      marks: ev.filter(function(e){ return e.kind==='mark'; }).length
-    };
+    var s = { pages: 0, fields: 0, answers: 0, marks: 0 };
+    (events || []).forEach(function(e){
+      if (e.kind === 'page') s.pages++;
+      else if (e.kind === 'field') s.fields++;
+      else if (e.kind === 'answer') s.answers++;
+      else if (e.kind === 'mark') s.marks++;
+    });
+    return s;
   }
 
   function renderStages(events){
     var stages = buildStages(events);
-    state.stages = stages;
-    if (!stages.length) return '<div class="muted">مفيش أحداث في السجل.</div>';
-    return stages.map(function(st, k){
+    return stages.map(function(st, i){
       var rows = st.events.map(function(e, j){
-        var cls = e.kind==='page'?'p':e.kind==='field'?'f':e.kind==='submit'?'s':e.kind==='answer'?'a':'x';
-        var det;
-        if (e.kind === 'page') det = '<div class="tlb">' + esc(e.title || 'صفحة') + '</div><div class="tlu">' + esc(e.url||'') + '</div>';
-        else if (e.kind === 'field') {
-          var key = e.id || ('k' + k + '_' + j);
-          var masked = !!e.secret && !revealed[key];
-          det = '<div class="tlb"><b>' + esc(e.label||e.name||'خانة') + '</b>: ' +
-            (masked ? '<span class="mask">••••••••</span>' : '<span dir="auto">' + esc(e.value) + '</span>') +
-            (e.secret ? ' <button class="revealBtn" data-key="' + esc(key) + '">' + (masked ? 'إظهار' : 'إخفاء') + '</button>' : '') +
-            '</div>';
-        }
-        else det = '<div class="tlb">' + esc(stepText(e)) + '</div>';
+        var cls = e.kind === 'page' ? 'p' : (e.kind === 'field' ? 'f' : (e.kind === 'submit' ? 's' : (e.kind === 'answer' ? 'a' : '')));
+        var u = (e.kind !== 'page' && e.url) ? '<div class="tlu">' + esc(e.url) + '</div>' : '';
         return '<div class="tlrow ' + cls + '">' +
-          '<div class="tlt"><span class="tm">' + hms(e.ts) + '</span>' +
-          '<span class="tag">' + stepKind(e.kind) + '</span>' +
-          '<button class="showBtn mini" data-stage="' + k + '" data-step="' + j + '">اعرض</button></div>' + det + '</div>';
+          '<div class="tlt"><span class="tm">' + hm(e.ts) + ':' + secOf(e.ts) + '</span>' +
+          '<span class="tag">' + esc(stepKind(e.kind, e)) + '</span>' +
+          '<button class="showBtn mini" data-stage="' + i + '" data-step="' + j + '">عرض</button></div>' +
+          '<div class="tlb">' + esc(stepText(e)) + '</div>' + u + '</div>';
       }).join('');
-      return '<div class="rep-stage"><div class="rsh"><span class="rname">' + esc(st.name) + '</span>' +
+      return '<div class="rep-stage"><div class="rsh">' +
+        '<span class="rname">' + esc(st.name) + '</span>' +
         '<span class="rcnt">' + st.events.length + ' خطوة</span>' +
-        '<button class="showBtn mini" data-stage="' + k + '">اعرض المرحلة</button></div>' +
-        '<div class="tl">' + rows + '</div></div>';
+        '<button class="showBtn mini" data-stage="' + i + '">عرض المرحلة</button></div>' +
+        '<div class="tl">' + (rows || '<div class="muted">مفيش خطوات في الشاشة دي.</div>') + '</div></div>';
     }).join('');
+  }
+
+  /* مرحلة لكل شاشة فعليًا — بالترتيب — وكل اللي اتعمل فيها */
+  function buildStages(events){
+    var stages = [], cur = null, idx = 0;
+    (events || []).forEach(function(e){
+      var isPage = (e.kind === 'page');
+      var changed = cur && e.url && cur.url && e.url !== cur.url;
+      if (!cur || isPage || changed){
+        idx++;
+        var src = isPage ? e : { url: e.url || '', title: e.title || '' };
+        cur = { name: 'الشاشة ' + idx + ' — ' + shortPage(src), url: (src.url || ''), events: [] };
+        stages.push(cur);
+      }
+      cur.events.push(e);
+    });
+    return stages;
   }
 
   function renderPages(events){
@@ -1240,6 +1241,28 @@ try { state.view = LS.get('ah.view','one') === 'all' ? 'all' : 'one'; } catch(e)
     }).join('');
   }
 
+  function summaryHtml(events){
+    var picks = [], types = [], seenP = {}, seenT = {};
+    events.forEach(function(e){
+      if (e.kind !== 'field' || !e.value) return;
+      var isPick = (e.type === 'select' || e.type === 'select-one' || e.type === 'radio' || e.type === 'checkbox');
+      var item = { label: e.label || e.name || 'خانة', value: e.value, ts: e.ts };
+      if (isPick) { if (!seenP[item.label]) { seenP[item.label] = 1; picks.push(item); } }
+      else { if (!seenT[item.label]) { seenT[item.label] = 1; types.push(item); } }
+    });
+    if (!picks.length && !types.length) return '';
+    function rows(list){
+      return list.map(function(x){
+        return '<div class="statrow"><span class="sn" style="min-width:auto">' + hms(x.ts) + '</span><span><b>' + esc(x.label) + ':</b> ' + esc(String(x.value)).slice(0,120) + '</span></div>';
+      }).join('');
+    }
+    return '<div class="card"><h2>ملخص سريع</h2>' +
+      (picks.length ? '<div class="srow"><span>اللي اخترته</span></div>' + rows(picks) : '') +
+      (types.length ? '<div class="srow"><span>اللي كتبته</span></div>' + rows(types) : '') +
+      '<button class="ghost" id="repDetails" style="margin-top:8px">تفاصيل الموقع — كل خطوة بوقتها</button>' +
+      '</div>';
+  }
+
   function renderReport(){
     var events = state.log || [];
     var body = $('#repBody');
@@ -1248,7 +1271,9 @@ try { state.view = LS.get('ah.view','one') === 'all' ? 'all' : 'one'; } catch(e)
     state.stages = stages;
     var s = stats(events);
     $('#repSummary').innerHTML = '<b>' + stages.length + '</b> مرحلة · <b>' + s.pages + '</b> صفحة · <b>' + s.fields + '</b> خانة · <b>' + s.answers + '</b> إجابة · <b>' + s.marks + '</b> علامة · ' + dateStr(events[0].ts);
-    if (body) body.innerHTML = (repView === 'pages') ? renderPages(events) : renderStages(events);
+    if (body) body.innerHTML = summaryHtml(events) + ((repView === 'pages') ? renderPages(events) : renderStages(events));
+    var det = $('#repDetails');
+    if (det) det.addEventListener('click', function () { repView = 'pages'; try { LS.set('ah.repview','pages'); } catch(e){} renderReport(); });
     var conf = {};
     events.forEach(function(e){
       if (e.kind === 'mark' && (e.value === 'مش واضح' || e.value === 'لأ' || e.value === 'تدريب: لأ')) conf[e.label] = (conf[e.label] || 0) + 1;
@@ -1296,7 +1321,7 @@ try { state.view = LS.get('ah.view','one') === 'all' ? 'all' : 'one'; } catch(e)
     var st = state.stages[k]; if (!st) return;
     var lim = 14;
     var lines = st.events.slice(0, lim).map(function(e){
-      return hm(e.ts) + ' · ' + stepKind(e.kind) + ': ' + stepText(e).replace(/\n/g, ' — ');
+      return hm(e.ts) + ' · ' + stepKind(e.kind, e) + ': ' + stepText(e).replace(/\n/g, ' — ');
     });
     if (st.events.length > lim) lines.push('…و ' + (st.events.length - lim) + ' خطوة كمان');
     sendCmd('show', { label: 'تقرير — ' + st.name, body: lines.join('\n') });
@@ -1409,8 +1434,18 @@ try { state.view = LS.get('ah.view','one') === 'all' ? 'all' : 'one'; } catch(e)
     });
     if (tab === 'questions') renderEdit();
     if (tab === 'report'){
-      if (state.log && state.log.length) renderReport(); else $('#repSummary').textContent = 'بجيب السجل…';
-      sendCmd('logreq', {}, false);
+      if (IS_EXT && typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
+        try {
+          chrome.storage.local.get('log', function (d) {
+            var lg = (d && d.log) || [];
+            if (lg.length) { state.log = lg; renderReport(); }
+            else { if (state.log && state.log.length) renderReport(); else $('#repSummary').textContent = 'السجل فاضي.'; }
+          });
+        } catch (e) {}
+      } else {
+        if (state.log && state.log.length) renderReport(); else $('#repSummary').textContent = 'بجيب السجل…';
+        sendCmd('logreq', {}, false);
+      }
     }
   });
 
