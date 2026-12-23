@@ -133,6 +133,7 @@
         <button class="navbtn" id="nextQ">التالي ›</button>
       </div>
       <button class="ghost" id="repeatQ" style="margin-top:8px">كرر السؤال اللي على الشاشة</button>
+      <button class="ghost" id="timerBtn" style="margin-top:8px">⏱ الوقت: موقوف</button>
     </div>
     <div class="card">
       <h2>ملف العميل</h2>
@@ -231,12 +232,15 @@
       </div>
       <div class="srow"><span>تحكم حر في الحجم</span></div>
       <input type="range" id="szRange" min="50" max="220" step="5">
-      <div class="srow"><span>شفافية الخلفية</span></div>
+      <div class="srow"><span>شفافية الخلفية (0 = شفاف تمامًا)</span></div>
       <input type="range" id="dimRange" min="0" max="100" step="5">
       <div class="srow"><span>مكان الكادر</span></div>
       <div class="sbtns" id="posBtns"><button data-pos="top">فوق</button><button data-pos="center">وسط</button><button data-pos="bottom">تحت</button></div>
       <div class="srow"><span>لون الكادر</span></div>
       <div class="sbtns" id="thBtns"><button data-theme="green">أخضر</button><button data-theme="dark">أسود</button><button data-theme="blue">أزرق</button><button data-theme="amber">ذهبي</button><button data-theme="purple">بنفسجي</button><button data-theme="light">أبيض</button></div>
+      <div class="srow"><span>مدة العرض (ثانية — 0 = ثابت)</span></div>
+      <input type="number" id="durSec" min="0" max="600" step="1" placeholder="0" style="width:100%;background:#08190f;border:1px solid var(--line);border-radius:9px;color:#fff;padding:10px;font-size:15px;font-family:inherit">
+      <button class="ghost" id="timerToggle" style="margin-top:8px">⏱ الوقت: موقوف</button>
       <button class="ghost" id="bareBtn">إخفاء الخلفية — الكلام بس</button>
       <button class="ghost" id="bareBgBtn">خلفية خفيفة ١٥٪ جوه وضع الكلام بس</button>
       <p class="muted">أي تغيير بيوصل شاشة اللابتوب في نفس اللحظة وبيتحفظ للجهاز.</p>
@@ -475,6 +479,17 @@ try { state.view = LS.get('ah.view','one') === 'all' ? 'all' : 'one'; } catch(e)
   function wasAuto(q){
     var raw = (q.answer || '');
     return /\{\{\s*[^}]+?\s*\}\}/.test(raw) && resolveAnswer(q) !== raw;
+  }
+  var timerCfg = (function(){ try { return Object.assign({ secs:0, on:false }, JSON.parse(LS.get('ah.timer','{}')) || {}); } catch(e){ return { secs:0, on:false }; } })();
+  function pushTimer(){
+    try { LS.set('ah.timer', JSON.stringify(timerCfg)); } catch(e){}
+    sendCmd('timer', { body: JSON.stringify({ secs: timerCfg.secs, on: timerCfg.on }) }, false);
+    syncTimerUI();
+  }
+  function syncTimerUI(){
+    var label = '⏱ الوقت: ' + (timerCfg.on ? ('شغال' + (timerCfg.secs ? ' (' + timerCfg.secs + ' ث)' : '')) : 'موقوف');
+    ['timerBtn','timerToggle'].forEach(function(id){ var b = $('#' + id); if (b) { b.textContent = label; b.classList.toggle('on', !!timerCfg.on); } });
+    var d = $('#durSec'); if (d && document.activeElement !== d) d.value = timerCfg.secs || '';
   }
   var style = (function(){ try { return Object.assign({}, STYLE_DEF, JSON.parse(LS.get('ah.style','{}')) || {}); } catch(e){ return Object.assign({}, STYLE_DEF); } })();
   state.cur = -1;
@@ -1540,6 +1555,12 @@ try { state.view = LS.get('ah.view','one') === 'all' ? 'all' : 'one'; } catch(e)
     var bbg = $('#bareBgBtn');
     if (bbg) bbg.addEventListener('click', function(){ style.bareBg = !style.bareBg; pushStyle(); syncStyleUI(); });
 
+    ['timerBtn','timerToggle'].forEach(function(id){
+      var b = $('#' + id);
+      if (b) b.addEventListener('click', function(){ timerCfg.on = !timerCfg.on; pushTimer(); toast(timerCfg.on ? 'الوقت شغال — العرض هيختفي بعد المدة' : 'الوقت موقوف — العرض هيفضل ثابت'); });
+    });
+    var ds = $('#durSec');
+    if (ds) ds.addEventListener('change', function(){ timerCfg.secs = Math.max(0, Math.min(600, Number(ds.value) || 0)); pushTimer(); });
     var pv = $('#prevQ');
     if (pv) pv.addEventListener('click', function(){ if (state.cur > 0) showIndex(state.cur - 1); });
     var nx = $('#nextQ');
@@ -1654,6 +1675,7 @@ try { state.view = LS.get('ah.view','one') === 'all' ? 'all' : 'one'; } catch(e)
   setStatus('wait','بيتصل…');
   if (cfg.code) sendCmd('verify', {}, true);
   sendCmd('qreq', {}, false);
+  setTimeout(function(){ sendCmd('timer', { body: JSON.stringify({ secs: timerCfg.secs, on: timerCfg.on }) }, false); }, 1500);
   setInterval(poll, 800);
   setTimeout(poll, 250);
   setInterval(function(){
