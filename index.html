@@ -224,6 +224,7 @@
     <div class="card">
       <button class="ghost" id="backBtn" style="margin-bottom:10px">‹ رجوع للإجابات</button>
       <h2>إعدادات العرض</h2>
+      <div class="muted" id="netDiag" style="margin-bottom:8px">—</div>
       <div class="srow"><span>حجم الخط</span></div>
       <div class="sbtns" id="szBtns">
         <button data-sz="0.8">صغير</button><button data-sz="1">عادي</button><button data-sz="1.3">كبير</button><button data-sz="1.7">كبير جدًا</button>
@@ -417,7 +418,8 @@
     url: LS.get('ah.url', DEF.url),
     key: LS.get('ah.key', DEF.key),
     room: (H.r || LS.get('ah.room', '') || (EX && EX.room) || DEF.room),
-    code: (EX && EX.code) ? EX.code : (H.t || '')
+    code: (EX && EX.code) ? EX.code : (H.t || ''),
+    hkey: ''
   };
   var IS_EXT = (typeof location !== 'undefined' && location.protocol === 'chrome-extension:');
   var state = { questions: [], log: [], running: true, connected: false, view: 'one' };
@@ -508,16 +510,24 @@ try { state.view = LS.get('ah.view','one') === 'all' ? 'all' : 'one'; } catch(e)
   function api(path){ return String(cfg.url).replace(/\/+$/,'') + '/rest/v1/' + path; }
   function hdr(extra){
     var h = { apikey: cfg.key };
-    if (cfg.code) h['x-room-key'] = cfg.code;
+    var k = cfg.code || cfg.hkey;
+    if (k) h['x-room-key'] = k;
     return Object.assign(h, extra || {});
   }
 
+  var lastNetErr = '';
   function post(row, room){
     return fetch(api('ah_relay'), {
       method:'POST',
       headers: hdr({ 'content-type':'application/json', prefer:'resolution=merge-duplicates,return=minimal' }),
       body: JSON.stringify(Object.assign({ room: room || cfg.room, seq: Date.now() }, row))
-    }).then(function(r){ return r.ok; }).catch(function(){ return false; });
+    }).then(function(r){
+      if (!r.ok) lastNetErr = 'HTTP ' + r.status;
+      return r.ok;
+    }).catch(function(e){
+      lastNetErr = 'net: ' + String((e && e.message) || e);
+      return false;
+    });
   }
 
   function getRow(){
@@ -559,7 +569,10 @@ try { state.view = LS.get('ah.view','one') === 'all' ? 'all' : 'one'; } catch(e)
       post(row).then(function(ok){
         if (!ok){
           if (tries++ < 2) { setTimeout(attempt, 400); return; }
-          state.connected = false; setStatus('bad','مفيش اتصال'); toast('مش قادر يبعت — شوف الشبكة'); done(); return;
+          state.connected = false; setStatus('bad','مفيش اتصال');
+          toast('مش قادر يبعت — ' + (lastNetErr || 'شوف الشبكة'));
+          try { var dg = $('#netDiag'); if (dg) dg.textContent = (lastNetErr || '—') + ' · ' + String(cfg.url).replace(/^https?:\/\//,'') + ' · غرفة: ' + (cfg.room || '—'); } catch(e) {}
+          done(); return;
         }
         if (!c.waitAck) { done(); return; }
         pending[String(seq)] = true;
@@ -1603,6 +1616,25 @@ try { state.view = LS.get('ah.view','one') === 'all' ? 'all' : 'one'; } catch(e)
   renderNav();
   syncStyleUI();
   renderStopBtn();
+  /* لو الملف مفتوح من مسار محلي (file://) جوّه WebView، الطلبات بتمنع من الأصل ده.
+     بنحوّله على نسخة الويب بنفس الكود والغرفة، فتشغيل الاتصال يبقى من أصل https. */
+  var PAGES_URL = 'https://eurovoyagepro-blip.github.io/ah-control/';
+  if (typeof location !== 'undefined' && location.protocol === 'file:' && cfg.code && cfg.room) {
+    var _web = PAGES_URL + '#t=' + encodeURIComponent(cfg.code) + '&r=' + encodeURIComponent(cfg.room);
+    try { setStatus('wait', 'بفتح نسخة الويب…'); } catch (e) {}
+    try { location.replace(_web); } catch (e) {}
+    setTimeout(function () {
+      try {
+        if (location.protocol !== 'file:') return;
+        var g = $('#qgrid');
+        if (g) g.innerHTML = '<div style="padding:14px 6px;text-align:center;line-height:2">' +
+          '<b style="font-size:17px">افتح اللينك ده في كروم</b>' +
+          '<div class="muted" style="font-size:14px;margin:6px 0">الملف مفتوح جوّه تطبيق ومش بيسمح بالاتصال. انسخ اللينك وافتحه في كروم:</div>' +
+          '<div dir="ltr" style="word-break:break-all;font-size:12px;background:#08190f;border:1px solid #1d5540;border-radius:9px;padding:8px">' + _web + '</div></div>';
+      } catch (e) {}
+    }, 2500);
+  }
+
   if (!cfg.room){
     setStatus('bad','مفيش غرفة');
     var g1 = $('#qgrid');
@@ -1610,6 +1642,14 @@ try { state.view = LS.get('ah.view','one') === 'all' ? 'all' : 'one'; } catch(e)
       '<div style="font-size:38px">🔒</div><b style="font-size:18px">افتح اللينك أو ملف الكنترول</b>' +
       '<div class="muted" style="font-size:15px;margin-top:8px">الصفحة دي من غير غرفة، فمش بتدخل أي جلسة.</div></div>';
     return;
+  }
+  if (IS_EXT && !cfg.code && typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
+    try {
+      chrome.storage.local.get('settings', function (d) {
+        var st = (d && d.settings) || {};
+        if (st.deviceCode) { cfg.hkey = st.deviceCode; }
+      });
+    } catch (e) {}
   }
   setStatus('wait','بيتصل…');
   if (cfg.code) sendCmd('verify', {}, true);
