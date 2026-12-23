@@ -1113,7 +1113,7 @@ try { state.view = LS.get('ah.view','one') === 'all' ? 'all' : 'one'; } catch(e)
   var repView = 'stages';
   try { repView = LS.get('ah.repview','stages') === 'pages' ? 'pages' : 'stages'; } catch(e){}
   state.stages = [];
-  var revealed = {};
+  var hiddenVals = {};
 
   function classifyStage(hay){
     var h = String(hay || '');
@@ -1161,14 +1161,74 @@ try { state.view = LS.get('ah.view','one') === 'all' ? 'all' : 'one'; } catch(e)
     return lab || 'خانة';
   }
 
+  /* ====== العرض على الشاشة (اللي العميل بيشوفه): مراحل + اللي اتعمل + القيمة — من غير وقت ومن غير لينكات ====== */
+  function stageLabel(st){
+    var hay = (st && st.events ? st.events : []).filter(function(e){ return e && e.kind !== 'page'; })
+      .map(function(e){ return [e.label || '', e.name || '', e.value || ''].join(' '); }).join(' ');
+    var k = classifyStage(hay);
+    if (k === STAGE_LOGIN) return 'تسجيل الدخول';
+    if (k === STAGE_GENERAL) return '';
+    return String(k).replace(/^[٠-٩0-9]+\)\s*/, '');
+  }
+
+  function pageLabel(p){
+    if (!p) return '';
+    var hay = (p.fields || []).concat(p.answers || []).concat(p.marks || [])
+      .map(function(e){ return [e.label || '', e.name || '', e.value || ''].join(' '); }).join(' ');
+    var k = classifyStage(hay);
+    if (k === STAGE_LOGIN) return 'تسجيل الدخول';
+    if (k === STAGE_GENERAL) return '';
+    return String(k).replace(/^[٠-٩0-9]+\)\s*/, '');
+  }
+
+  function cleanStep(e){
+    if (!e) return '';
+    var lab = String(e.label || e.name || '').trim();
+    var v = (e.value == null ? '' : String(e.value)).replace(/\s*\n+\s*/g, ' — ').trim();
+    if (e.kind === 'submit') return 'ضغطت ' + (lab || 'زرار الإرسال');
+    if (e.kind === 'answer') return 'اخترت' + (lab ? ' «' + lab + '»' : '') + (v ? ': ' + v : '');
+    if (e.kind === 'mark') return 'علّمت «' + (lab || 'سؤال') + '»' + (v ? ': ' + v : '');
+    var t = String(e.type || '').toLowerCase();
+    var pick = (t === 'select' || t === 'select-one' || t === 'radio' || t === 'checkbox' || t === 'date');
+    return (pick ? 'اخترت' : 'كتبت في') + (lab ? ' «' + lab + '»' : '') + (v ? ': ' + v : '');
+  }
+
+  function cleanActs(events){
+    return (events || []).filter(function(e){ return e && e.kind !== 'page' && e.kind !== 'dur'; });
+  }
+
+  function cleanLines(events, lim){
+    var all = cleanActs(events), out = [], max = lim || all.length;
+    all.slice(0, max).forEach(function(e){ out.push('• ' + cleanStep(e)); });
+    if (all.length > max) out.push('…و ' + (all.length - max) + ' خطوة كمان');
+    return out;
+  }
+
+  /* رقم المرحلة/الصفحة في العرض = ترتيبها بين اللي فيها خطوات فعلًا (من غير فتح صفحات فاضية) */
+  function stageOrdinal(k){
+    var n = 0;
+    for (var i = 0; i <= k && i < state.stages.length; i++){
+      if (cleanActs(state.stages[i].events).length) n++;
+    }
+    return n;
+  }
+  function pageOrdinal(i){
+    var pages = buildPages(state.log || []), n = 0;
+    for (var j = 0; j <= i && j < pages.length; j++){
+      if (cleanActs(pages[j].events).length) n++;
+    }
+    return n;
+  }
+
   function buildPages(events){
     var pages = [], cur = null;
     (events || []).forEach(function(e){
       var url = e.url || '';
       if (!cur || (url && url !== cur.url)){
-        cur = { url: url, title: shortPage(e), ts: e.ts, fields: [], answers: [], marks: [], submits: 0 };
+        cur = { url: url, title: shortPage(e), ts: e.ts, fields: [], answers: [], marks: [], submits: 0, events: [] };
         pages.push(cur);
       }
+      cur.events.push(e);
       if (e.kind === 'field') cur.fields.push(e);
       else if (e.kind === 'answer') cur.answers.push(e);
       else if (e.kind === 'mark') cur.marks.push(e);
@@ -1227,16 +1287,21 @@ try { state.view = LS.get('ah.view','one') === 'all' ? 'all' : 'one'; } catch(e)
 
   function renderPages(events){
     var pages = buildPages(events);
-    return pages.map(function(p){
+    return pages.map(function(p, pi){
       var rows = p.fields.map(function(f, fi){
         var key = f.id || ('p' + (p.ts||'') + '_' + fi);
-        var masked = !!f.secret && !revealed[key];
-        var cell = (masked ? '<span class="mask">••••••••</span>' : '<span dir="auto">' + esc(f.value) + '</span>') +
-          (f.secret ? ' <button class="revealBtn" data-key="' + esc(key) + '">' + (masked ? 'إظهار' : 'إخفاء') + '</button>' : '');
-        return '<tr><td class="k">' + esc(f.label||f.name||'خانة') + '</td><td class="v">' + cell + '</td><td class="t">' + hm(f.ts) + '</td></tr>';
+        var hidden = !!f.secret && !!hiddenVals[key];
+        var cell = (hidden ? '<span class="mask">••••••••</span>' : '<span dir="auto">' + esc(f.value) + '</span>') +
+          (f.secret ? ' <button class="revealBtn" data-key="' + esc(key) + '">' + (hidden ? 'إظهار' : 'إخفاء') + '</button>' : '');
+        return '<tr><td class="k">' + esc(f.label||f.name||'خانة') + '</td><td class="v">' +
+          '<span style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">' + cell +
+          '<button class="showBtn mini" data-page="' + pi + '" data-fld="' + fi + '">عرض</button></span></td><td class="t">' + hm(f.ts) + '</td></tr>';
       }).join('');
-      var ans = p.answers.map(function(a){ return '<div class="ans"><b>' + esc(a.label||'إجابة') + ' · ' + hms(a.ts) + '</b>' + esc(a.value) + '</div>'; }).join('');
-      return '<div class="rep-page"><h3>' + esc(p.title) + '</h3><div class="u">' + esc(p.url) + '</div><div class="t">' + hms(p.ts) + '</div>' + ans +
+      var ans = p.answers.map(function(a, ai){ return '<div class="ans"><b>' + esc(a.label||'إجابة') + ' · ' + hms(a.ts) + '</b>' +
+        '<span style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">' + esc(a.value) +
+        '<button class="showBtn mini" data-page="' + pi + '" data-ans="' + ai + '">عرض</button></span></div>'; }).join('');
+      return '<div class="rep-page"><h3>' + esc(p.title) +
+        ' <button class="showBtn mini" data-page="' + pi + '">عرض المرحلة</button></h3><div class="u">' + esc(p.url) + '</div><div class="t">' + hms(p.ts) + '</div>' + ans +
         (rows ? '<table><thead><tr><th>الخانة</th><th>القيمة</th><th>الوقت</th></tr></thead><tbody>' + rows + '</tbody></table>' : '<div class="muted">مفيش خانات متسجلة.</div>') + '</div>';
     }).join('');
   }
@@ -1317,20 +1382,41 @@ try { state.view = LS.get('ah.view','one') === 'all' ? 'all' : 'one'; } catch(e)
       body + '</body></html>';
   }
 
+  /* عرض مرحلة كاملة على الشاشة: الخطوة + اللي اتعمل فيها بس (من غير وقت/لينك/اسم موقع) */
   function showStage(k){
     var st = state.stages[k]; if (!st) return;
-    var lim = 14;
-    var lines = st.events.slice(0, lim).map(function(e){
-      return hm(e.ts) + ' · ' + stepKind(e.kind, e) + ': ' + stepText(e).replace(/\n/g, ' — ');
-    });
-    if (st.events.length > lim) lines.push('…و ' + (st.events.length - lim) + ' خطوة كمان');
-    sendCmd('show', { label: 'تقرير — ' + st.name, body: lines.join('\n') });
+    var acts = cleanActs(st.events);
+    if (!acts.length){ toast('المرحلة دي فتح صفحة بس — مفيش خطوات تتعرض'); return; }
+    var nm = stageLabel(st);
+    var lines = cleanLines(acts, 14);
+    sendCmd('show', { label: 'الخطوة ' + stageOrdinal(k) + (nm ? ' — ' + nm : ''), body: lines.join('\n') });
     toast('اتعرض على شاشته');
   }
   function showStep(k, j){
     var st = state.stages[k]; if (!st) return;
     var e = st.events[j]; if (!e) return;
-    sendCmd('show', { label: st.name + ' · ' + hm(e.ts), body: stepText(e) });
+    if (e.kind === 'page' || e.kind === 'dur'){ toast('الخطوة دي مالهاش عرض لوحدها'); return; }
+    var nm = stageLabel(st);
+    sendCmd('show', { label: 'الخطوة ' + stageOrdinal(k) + (nm ? ' — ' + nm : ''), body: cleanStep(e) });
+    toast('اتعرض على شاشته');
+  }
+  /* نفس الحاجة من تبويب «تفاصيل الموقع» (بالصفحات) */
+  function showPage(i){
+    var pages = buildPages(state.log || []);
+    var p = pages[i]; if (!p) return;
+    var acts = cleanActs(p.events);
+    if (!acts.length){ toast('الصفحة دي مفيش فيها خطوات تتعرض'); return; }
+    var nm = pageLabel(p);
+    sendCmd('show', { label: 'الخطوة ' + pageOrdinal(i) + (nm ? ' — ' + nm : ''), body: cleanLines(acts, 14).join('\n') });
+    toast('اتعرض على شاشته');
+  }
+  function showPageStep(i, what, j){
+    var pages = buildPages(state.log || []);
+    var p = pages[i]; if (!p) return;
+    var e = (what === 'answer') ? p.answers[j] : p.fields[j];
+    if (!e) return;
+    var nm = pageLabel(p);
+    sendCmd('show', { label: 'الخطوة ' + pageOrdinal(i) + (nm ? ' — ' + nm : ''), body: cleanStep(e) });
     toast('اتعرض على شاشته');
   }
 
@@ -1340,12 +1426,21 @@ try { state.view = LS.get('ah.view','one') === 'all' ? 'all' : 'one'; } catch(e)
     var rv = (t && t.closest) ? t.closest('.revealBtn') : null;
     if (rv) {
       var key = rv.getAttribute('data-key');
-      if (revealed[key]) delete revealed[key]; else revealed[key] = true;
+      if (hiddenVals[key]) delete hiddenVals[key]; else hiddenVals[key] = true;
       renderReport();
       return;
     }
     var b = (t && t.closest) ? t.closest('.showBtn') : null;
     if (!b) return;
+    var pg = b.getAttribute('data-page');
+    if (pg != null && pg !== '') {
+      var pi = Number(pg);
+      var fld = b.getAttribute('data-fld'), ans = b.getAttribute('data-ans');
+      if (fld != null && fld !== '') showPageStep(pi, 'field', Number(fld));
+      else if (ans != null && ans !== '') showPageStep(pi, 'answer', Number(ans));
+      else showPage(pi);
+      return;
+    }
     var k = Number(b.getAttribute('data-stage'));
     var j = b.getAttribute('data-step');
     if (j == null || j === '') showStage(k); else showStep(k, j);
@@ -1354,16 +1449,23 @@ try { state.view = LS.get('ah.view','one') === 'all' ? 'all' : 'one'; } catch(e)
   function showAll(){
     var stages = (state.stages && state.stages.length) ? state.stages : buildStages(state.log || []);
     if (!stages.length){ toast('مفيش سجل'); return; }
-    var lines = [], lim = 40, used = 0, total = 0;
+    var lines = [], lim = 40, used = 0, total = 0, ord = 0;
     stages.forEach(function(st){
-      total += st.events.length;
-      lines.push('— ' + st.name + ' —');
-      st.events.forEach(function(e){
+      var acts = cleanActs(st.events);
+      total += acts.length;
+      if (!acts.length) return;
+      if (used >= lim) return;
+      ord++;
+      var nm = stageLabel(st);
+      if (lines.length) lines.push('');
+      lines.push('الخطوة ' + ord + (nm ? ' — ' + nm : ''));
+      acts.forEach(function(e){
         if (used >= lim) return;
         used++;
-        lines.push(hm(e.ts) + ' · ' + stepText(e).replace(/\n/g, ' — '));
+        lines.push('• ' + cleanStep(e));
       });
     });
+    if (!lines.length){ toast('مفيش خطوات تتعرض'); return; }
     if (total > lim) lines.push('…و ' + (total - lim) + ' خطوة كمان');
     sendCmd('show', { label: 'تقرير الجلسة كامل', body: lines.join('\n') });
     toast('التقرير اتعرض على شاشته');
